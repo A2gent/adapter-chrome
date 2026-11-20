@@ -91,3 +91,12 @@ test('annotation reference text is synchronized only after committed editor subm
   assert.match(contentScript, /syncAnnotationReferenceText\(detail\.committedReference\);/);
   assert.doesNotMatch(contentScript, /updatedReference/);
 });
+
+test('fresh-session toggle clears the previous session before reopening', () => {
+  const contentScript = readFile('src/contentScript.js');
+
+  assert.match(contentScript, /const resetSession = nextOpen && freshSession && Boolean\(state\.sessionId\) && !state\.busy;/);
+  assert.match(contentScript, /if \(resetSession\) stopSessionEvents\(\);/);
+  assert.match(contentScript, /sessionId: '', messages: \[\]/);
+  assert.match(contentScript, /toggleOverlay\(\{ freshSession: Boolean\(message\.freshSession\) \}\)/);
+});

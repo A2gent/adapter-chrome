@@ -418,14 +418,19 @@
     (nextShadow) => { shadow = nextShadow; },
   );
 
-  const toggleOverlay = async () => {
+  const freshSessionPatch = () => ({ sessionId: '', messages: [], followup: '', prompt: '', status: 'Idle', error: '' });
+
+  // freshSession: Caesar self-improve reopens the overlay for a new session instead of the last one.
+  const toggleOverlay = async ({ freshSession = false } = {}) => {
     ensureOverlay();
     const nextOpen = !state.open;
+    const resetSession = nextOpen && freshSession && Boolean(state.sessionId) && !state.busy;
+    if (resetSession) stopSessionEvents();
     if (nextOpen) {
       shouldFocusPrimaryControl = true;
       enableDrawingInput();
     }
-    setState({ open: nextOpen, settingsOpen: false });
+    setState({ open: nextOpen, settingsOpen: false, ...(resetSession ? freshSessionPatch() : {}) });
     if (nextOpen && (state.projects.length === 0 || state.providers.length === 0) && !state.busy) {
       await loadSettingsAndProjects();
     }
@@ -442,7 +447,7 @@
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message && message.type === 'A2GENT_TOGGLE_OVERLAY') {
-      void toggleOverlay();
+      void toggleOverlay({ freshSession: Boolean(message.freshSession) });
     }
   });
 })();
