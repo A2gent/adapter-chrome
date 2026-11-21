@@ -8,6 +8,15 @@ chrome.storage.local.get([MODE_KEY], (saved) => {
   }
 });
 
+(async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const linkedin = document.getElementById('linkedin');
+  if (!linkedin) return;
+  let host = '';
+  try { host = new URL(tab?.url || '').hostname; } catch { host = ''; }
+  linkedin.hidden = !(host === 'linkedin.com' || host.endsWith('.linkedin.com'));
+})();
+
 document.querySelectorAll('[data-mode]').forEach((button) => {
   button.addEventListener('click', async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
