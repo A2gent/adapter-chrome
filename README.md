@@ -44,6 +44,17 @@ The 🛡️ row in the toolbar popup turns on a self-learning ad blocker. It is 
 - Requests are capped at 10 per page load. Jev is also capped at 30 per site and 300 in total per day. Errors pause classification for 10 minutes.
 - ⏸️ pauses the current site; ↺ forgets what was learned there, which is the fix for a wrongly hidden block. Source: `src/adblock/`.
 
+## Chrome built-in AI (Gemini Nano)
+
+Brute can use Chrome's on-device Gemini Nano (Prompt API, `LanguageModel`, Chrome 138+) as the `chrome_nano` provider. Inference always runs inside Chrome: Brute never reads `OptGuideOnDeviceModel/*/weights.bin`, it only checks that the file exists to show a hint on `/providers`.
+
+- The service worker (`src/nano/background.js`) registers a hidden `nano` page on the browser-control WebSocket while at least one tab is connected, and pushes `availability` (`available`, `downloadable`, `downloading`, `unavailable`, `unsupported`) with download progress.
+- Brute sends `nano_availability`, `nano_download`, `nano_prompt` and `nano_abort` commands to that page. The service worker forwards them to the shared offscreen document (`hearhear/offscreen.html` also loads `src/nano/offscreen.js`; Chrome allows one offscreen document per extension). Streaming deltas come back as `event` frames and the final text as a `result` frame on the same socket.
+- Chrome starts the model download only after a click inside the extension. If the offscreen document gets `NotAllowedError`, the extension opens `src/nano/setup.html`, where the user clicks Download.
+- The model has about 6k tokens of context and no tool calling. Brute allows it only for helper prompts (router classification, session titles, summaries, commit messages) and rejects it as an active, routed, fallback or agent-run provider.
+
+Manual test: load the unpacked extension in Chrome 138+, open any regular tab, open Caesar `/providers`, click Download on the "Chrome built-in AI (Gemini Nano)" card if it is downloadable, wait for "Ready", then select it for the session summary in Settings and check that summaries are generated.
+
 ## Setup
 
 1. Start Brute locally. The default HTTP API port is `5445`:

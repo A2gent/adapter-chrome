@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>A2gent - Chrome built-in AI</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; max-width: 560px; margin: 48px auto; padding: 0 16px; color: #1f2328; }
+    h1 { font-size: 20px; }
+    button { font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid #1f6feb; background: #1f6feb; color: #fff; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    progress { width: 100%; height: 12px; margin-top: 12px; }
+    .muted { color: #59636e; }
+    .error { color: #cf222e; }
+  </style>
+</head>
+<body>
+  <h1>Chrome built-in AI (Gemini Nano)</h1>
+  <p class="muted">A2gent uses Gemini Nano only for small helper prompts: router classification, session titles and summaries. Chrome downloads the model once (several GB) and keeps it on this device.</p>
+  <p id="status">Checking availability...</p>
+  <button id="download" type="button" disabled>Download Gemini Nano</button>
+  <progress id="progress" max="1" value="0" hidden></progress>
+  <p id="error" class="error" hidden></p>
+  <script src="setup.js"></script>
+</body>
+</html>

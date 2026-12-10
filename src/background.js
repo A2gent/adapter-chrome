@@ -1,5 +1,5 @@
 // HearHear (audio mode) is bundled by `npm run build`; it registers its own message listeners.
-if (typeof importScripts === 'function') importScripts('../dist/hearhear-background.js', 'adblock/background.js', 'chatAssist/chatImage.js', 'summarize/background.js');
+if (typeof importScripts === 'function') importScripts('../dist/hearhear-background.js', 'adblock/background.js', 'chatAssist/chatImage.js', 'summarize/background.js', 'nano/background.js');
 
 const DEFAULT_BRUTE_BASE_URL = 'http://localhost:5445';
 const DEFAULT_CAESAR_BASE_URL = 'https://my.a2gent.net';
@@ -276,6 +276,8 @@ const sendControl = (message) => {
   }
 };
 
+const nano = globalThis.A2gentNanoBackground?.install({ chrome, sendControl, errorMessage });
+
 const scheduleControlReconnect = () => {
   if (controlReconnectTimer || controlPages.size === 0) return;
   controlReconnectTimer = setTimeout(() => {
@@ -301,6 +303,7 @@ const ensureControlSocket = async () => {
   socket.onopen = () => {
     for (const entry of controlPages.values()) sendControl(entry.register);
     controlKeepaliveTimer = setInterval(() => sendControl({ type: 'ping' }), CONTROL_WS_KEEPALIVE_MS);
+    nano?.onSocketOpen();
   };
   socket.onmessage = (event) => {
     let message;
@@ -310,6 +313,10 @@ const ensureControlSocket = async () => {
       return;
     }
     if (message?.type !== 'command') return;
+    if (nano && message.page_id === nano.pageId) {
+      void nano.handleCommand(message);
+      return;
+    }
     const entry = controlPages.get(message.page_id);
     if (!entry) return;
     if (['open_tab', 'navigate', 'close_tab'].includes(message.command?.action)) {
@@ -323,6 +330,7 @@ const ensureControlSocket = async () => {
     controlSocket = null;
     clearInterval(controlKeepaliveTimer);
     controlKeepaliveTimer = null;
+    nano?.onSocketClose();
     scheduleControlReconnect();
   };
 };
@@ -333,6 +341,7 @@ const closeControlSocketIfIdle = () => {
   controlSocket = null;
   clearInterval(controlKeepaliveTimer);
   controlKeepaliveTimer = null;
+  nano?.onSocketClose();
   socket.close();
 };
 
