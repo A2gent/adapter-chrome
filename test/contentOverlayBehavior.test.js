@@ -74,7 +74,7 @@ test('overlay hosts promote to top layer so high page z-index cannot steal focus
   assert.match(sharedSource, /showPopover/);
   assert.match(sharedSource, /popover',\s*'manual'/);
   assert.match(sharedSource, /const DRAWING_TOP_LAYER_Z_INDEX = OVERLAY_TOP_LAYER_Z_INDEX/);
-  assert.match(sharedSource, /const root = host\.ownerDocument\?\.documentElement/);
+  assert.match(sharedSource, /const root = openModalDialog\(host\.ownerDocument\) \|\| host\.ownerDocument\?\.documentElement/);
   assert.match(sharedSource, /root\.appendChild\(host\)/);
   assert.match(renderWiring, /shared\.setOverlayHostTopLayer\(host,\s*state\.open[\s\S]*raise:\s*state\.open/);
   assert.match(contentDrawing, /DRAWING_TOP_LAYER_Z_INDEX \|\| 2147483647/);

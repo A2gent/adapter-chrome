@@ -132,6 +132,46 @@
     }
   };
 
+  const openModalDialog = (doc) => {
+    try {
+      return Array.from(doc?.querySelectorAll?.('dialog:modal') || []).at(-1) || null;
+    } catch {
+      return null;
+    }
+  };
+
+  const overlayHosts = new Set();
+
+  const moveOpenHostsToActiveDialog = (doc) => {
+    const root = openModalDialog(doc) || doc.documentElement;
+    const openHosts = [...overlayHosts]
+      .filter((host) => host.style.display !== 'none')
+      .sort((left, right) => Number(right.id === DRAWING_ROOT_ID) - Number(left.id === DRAWING_ROOT_ID));
+    if (openHosts.every((host) => host.isConnected && host.parentNode === root)) return;
+    for (const host of openHosts) {
+      setOverlayHostTopLayer(host, true, {
+        zIndex: host.style.zIndex,
+        pointerEvents: host.style.pointerEvents,
+        raise: true,
+      });
+    }
+  };
+
+  const protectOverlayHost = (host) => {
+    for (const eventType of ['pointerdown', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend']) {
+      host.addEventListener(eventType, (event) => event.stopPropagation(), { passive: true });
+    }
+    overlayHosts.add(host);
+    if (overlayHosts.size > 1) return;
+    const doc = host.ownerDocument;
+    new MutationObserver((records) => {
+      const dialogToggled = records.some((record) => record.type === 'attributes' && record.target.localName === 'dialog');
+      if (dialogToggled || [...overlayHosts].some((overlayHost) => !overlayHost.isConnected)) {
+        moveOpenHostsToActiveDialog(doc);
+      }
+    }).observe(doc, { attributes: true, attributeFilter: ['open'], childList: true, subtree: true });
+  };
+
   // WHY: page UI with max z-index / stacking contexts can sit above a shadow panel and steal clicks/focus.
   // WHAT: prefer Popover top layer (beats any document z-index); fall back to fixed max z-index hosts.
   const setOverlayHostTopLayer = (host, open, {
@@ -141,7 +181,7 @@
   } = {}) => {
     if (!host) return;
 
-    const root = host.ownerDocument?.documentElement;
+    const root = openModalDialog(host.ownerDocument) || host.ownerDocument?.documentElement;
     if (open && root && (host.parentNode !== root || root.lastElementChild !== host)) {
       // WHY: fallback stacking at equal/max z-index follows DOM order.
       // WHAT: keep injected extension chrome as the last direct child of the page root.
@@ -245,5 +285,6 @@
     upsertAnnotationReferenceText,
     normalizeMessages,
     setOverlayHostTopLayer,
+    protectOverlayHost,
   };
 });

@@ -19,6 +19,7 @@
     host.setAttribute('dir', 'ltr');
     host.style.display = 'none';
     document.documentElement.appendChild(host);
+    shared.protectOverlayHost(host);
     setHost(host);
     setShadow(host.attachShadow({ mode: 'open' }));
   };

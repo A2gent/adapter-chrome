@@ -81,6 +81,44 @@
 
   installKeyboardShield();
 
+  const installModalShield = () => {
+    if (window.__A2GENT_BROWSER_ADAPTER_MODAL_SHIELDED__) return;
+    window.__A2GENT_BROWSER_ADAPTER_MODAL_SHIELDED__ = true;
+
+    const overlayHostIds = new Set(['a2gent-browser-adapter-root', 'a2gent-browser-adapter-drawing-root']);
+    const modalSelector = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+    const isOverlayHost = (node) => overlayHostIds.has(node?.id);
+    const isOverlayEvent = (event) => event.composedPath().some(isOverlayHost);
+    const isAnnotationMarker = (node) => node?.getAttribute?.('data-role') === 'annotation-marker';
+
+    const hideFocusFromPage = (event) => {
+      if (!isOverlayEvent(event)) return;
+      if (event.type === 'focus' && event.composedPath().some(isAnnotationMarker)) return;
+      event.stopImmediatePropagation();
+    };
+
+    const hideFocusLeavingModal = (event) => {
+      if (!isOverlayHost(event.relatedTarget) || !event.target?.closest?.(modalSelector)) return;
+      event.stopImmediatePropagation();
+    };
+
+    const keepPageFromCancelling = (event) => {
+      if (!isOverlayEvent(event)) return;
+      for (const method of ['preventDefault', 'stopPropagation', 'stopImmediatePropagation']) {
+        Object.defineProperty(event, method, { configurable: true, value: () => {} });
+      }
+    };
+
+    window.addEventListener('focusin', hideFocusFromPage, { capture: true });
+    window.addEventListener('focus', hideFocusFromPage, { capture: true });
+    window.addEventListener('focusout', hideFocusLeavingModal, { capture: true });
+    for (const eventType of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchmove', 'touchend', 'wheel']) {
+      window.addEventListener(eventType, keepPageFromCancelling, { capture: true, passive: true });
+    }
+  };
+
+  installModalShield();
+
   if (window.__A2GENT_BROWSER_ADAPTER_HOOKED__) {
     return;
   }

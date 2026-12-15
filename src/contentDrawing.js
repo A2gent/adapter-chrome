@@ -520,6 +520,7 @@
     host.style.zIndex = '2147483646';
     host.style.pointerEvents = 'none';
     document.documentElement.appendChild(host);
+    window.__A2GENT_CONTENT_SCRIPT_SHARED__?.protectOverlayHost?.(host);
 
     shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
