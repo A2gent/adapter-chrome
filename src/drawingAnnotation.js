@@ -47,12 +47,24 @@
 
   const annotationType = (value) => {
     const type = String(value || '').toLowerCase();
-    return type === 'arrow' || type === 'region' || type === 'element' ? type : '';
+    return type === 'region' || type === 'element' ? type : '';
   };
 
   const annotationText = (value) => String(value || '').trim().slice(0, 500);
 
-  const distance = (left, right) => Math.hypot(left.x - right.x, left.y - right.y);
+  const MAX_REGION_ELEMENTS = 8;
+
+  const elementDescriptor = (raw) => {
+    if (!raw || typeof raw !== 'object') return null;
+    const selector = String(raw.selector || '').slice(0, 400);
+    return {
+      tag: String(raw.tag || '').toLowerCase().slice(0, 80),
+      id: String(raw.id || '').slice(0, 120),
+      className: String(raw.className || '').slice(0, 240),
+      text: annotationText(raw.text),
+      ...(selector ? { selector } : {}),
+    };
+  };
 
   const createAnnotation = (rawAnnotation, viewport) => {
     if (!rawAnnotation || typeof rawAnnotation !== 'object') return null;
@@ -63,18 +75,6 @@
     const bounds = coordinateBounds(viewport);
     const rawGeometry = rawAnnotation.geometry || {};
     const text = annotationText(rawAnnotation.text);
-
-    if (type === 'arrow') {
-      const start = toPoint(rawAnnotation.start || rawGeometry.start, bounds);
-      const end = toPoint(rawAnnotation.end || rawGeometry.end, bounds);
-      if (distance(start, end) < 8) return null;
-      return {
-        number,
-        type,
-        text,
-        geometry: { start, end },
-      };
-    }
 
     const hasBoxGeometry = ['x', 'y', 'width', 'height'].every((key) => Object.prototype.hasOwnProperty.call(rawGeometry, key));
     const first = hasBoxGeometry
@@ -89,20 +89,18 @@
     const height = Math.abs(second.y - first.y);
     const minSize = type === 'element' ? 1 : 6;
     if (width < minSize || height < minSize) return null;
-    const element = rawAnnotation.element && typeof rawAnnotation.element === 'object'
-      ? {
-        tag: String(rawAnnotation.element.tag || '').toLowerCase().slice(0, 80),
-        id: String(rawAnnotation.element.id || '').slice(0, 120),
-        className: String(rawAnnotation.element.className || '').slice(0, 240),
-        text: annotationText(rawAnnotation.element.text),
-      }
-      : undefined;
+    const element = elementDescriptor(rawAnnotation.element);
+    const elements = (Array.isArray(rawAnnotation.elements) ? rawAnnotation.elements : [])
+      .map(elementDescriptor)
+      .filter(Boolean)
+      .slice(0, MAX_REGION_ELEMENTS);
     return {
       number,
       type,
       text,
       geometry: { x, y, width, height },
       ...(type === 'element' && element ? { element } : {}),
+      ...(type === 'region' && elements.length > 0 ? { elements } : {}),
     };
   };
 
@@ -140,12 +138,14 @@
         text: annotation.text,
         // WHY: element selections target a specific DOM node — the prompt needs the
         // tag/id/class/text descriptor to know which element the number points at.
-        ...(annotation.type === 'element' && annotation.element ? { element: annotation.element } : {}),
+        ...(annotation.element ? { element: annotation.element } : {}),
+        ...(annotation.elements ? { elements: annotation.elements } : {}),
       })),
     };
   };
 
   const api = {
+    MAX_REGION_ELEMENTS,
     createStroke,
     createAnnotation,
     summarizeDrawing,

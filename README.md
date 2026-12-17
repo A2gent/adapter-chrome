@@ -3,7 +3,7 @@ This repository contains an unpacked Chrome MV3 extension for creating and conti
 
 Features:
 - automatic screenshot capturing, page URL and html inclusion for the context
-- numbered arrow and region annotation capability
+- numbered rectangle and element annotation capability
 - URL-based automatic project selection to correctly select which domain area it falls into
 
 <img width="1598" height="800" alt="Screenshot 2026-06-20 at 00 59 42" src="https://github.com/user-attachments/assets/7bf47a1e-dbb3-4fef-a0c1-eb4e3ef96e9a" />
@@ -154,7 +154,7 @@ Creating a session is an explicit user-initiated diagnosis action. The extension
 - Current page URL and title.
 - User prompt text.
 - Current selected text when present.
-- Visible-page screenshot as an image attachment. If the user uses **Annotate** first, the screenshot includes numbered arrow/region markers only; annotation note text is copied into the prompt as `N: text` references and compact `focus_annotation` JSON references, not rendered over the page.
+- Visible-page screenshot as an image attachment. If the user uses **Annotate** first, the screenshot includes numbered rectangle/element markers only; annotation note text is copied into the prompt as `N: text` references and compact `focus_annotation` JSON references, not rendered over the page.
 - Console logs and runtime/page errors observed after the extension hook loaded.
 
 Session screenshots are normalized to CSS pixels using the page's `devicePixelRatio`, capped at a 1280 px long edge (`SCREENSHOT_MAX_LONG_EDGE` in `src/contentScript/pageDiagnostics.js`), and encoded as JPEG at quality 0.8. Numbered markers remain in the full-page view; no extra annotation crop is attached. Attachment MIME type and filename extension match the encoded image. Browser-control screenshots are unchanged.
@@ -183,4 +183,4 @@ The overlay docks to the right side of the page at about 30% width. Drag the lef
 - Follow-ups do not automatically recapture screenshots, DOM snapshots, console dumps, or network dumps.
 - The **Open Session** button opens the created session in Caesar's browser session detail view.
 - The **Full recapture & send** button explicitly sends a fresh full diagnostic bundle and screenshot from the continuation buttons row.
-- The **Annotate** button is available before initial creation and before full recapture. Arrow, Rectangle, and Element tools sit in the movable adapter dialog so they travel with the panel. Only the number is shown on screenshots; note text appears in a user-only hover/editor popup and is mirrored into the composer as lines such as `1: resize this button`. **Clear annotations** removes all marks.
+- The **Annotate** button is available before initial creation and before full recapture. Rectangle and Element tools sit in the movable adapter dialog so they travel with the panel. Only the number is shown on screenshots; note text appears in a user-only hover/editor popup and is mirrored into the composer as lines such as `1: resize this button`. **Clear annotations** removes all marks.

@@ -5,10 +5,7 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.resolve(__dirname, '../src/contentDrawing.js'), 'utf8');
 
-test('annotation shapes render non-obscuring regions and 10px arrow target circles', () => {
-  assert.match(source, /<circle\s+[\s\S]*class="arrow-dot"[\s\S]*r="5"[\s\S]*><\/circle>/);
-  assert.doesNotMatch(source, /marker-end="url\(#a2gent-arrow-head\)"/);
-  assert.doesNotMatch(source, /id="a2gent-arrow-head"/);
+test('annotation shapes render non-obscuring regions', () => {
   assert.match(source, /\.region-rect\s*\{[\s\S]*fill:\s*none;[\s\S]*stroke:\s*#ff3b30;[\s\S]*stroke-width:\s*8;/);
   assert.doesNotMatch(source, /\.region-rect\s*\{[^}]*fill:\s*rgba/);
 });
@@ -21,10 +18,9 @@ test('annotation overlay defaults to rectangle mode', () => {
 
 test('annotation tools include precise DOM element selection with red highlight', () => {
   assert.match(source, /const DEFAULT_TOOL = 'region';/);
-  assert.match(source, /const TOOLS = \['arrow', 'region', 'element'\];/);
+  assert.match(source, /const TOOLS = \['region', 'element'\];/);
   assert.match(source, /if \(!TOOLS\.includes\(tool\)\) return;/);
   assert.doesNotMatch(source, /data-role="toolbar"/);
-  assert.doesNotMatch(source, /data-tool="arrow"/);
   assert.match(source, /\.surface\s*\{[\s\S]*z-index:\s*1;[\s\S]*cursor:\s*crosshair;/);
   assert.match(source, /\.shape-layer\s*\{\s*z-index:\s*2;\s*\}/);
   assert.match(source, /\.element-rect\s*\{[\s\S]*fill:\s*rgba\(255, 59, 48, 0\.10\);[\s\S]*stroke:\s*#ff3b30;[\s\S]*stroke-width:\s*2;/);

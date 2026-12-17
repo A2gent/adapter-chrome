@@ -62,7 +62,7 @@ test('active annotation tools render inside the movable dialog below the header'
   assert.ok(headerEnd > 0 && toolsIndex > headerEnd, 'Tool selection should sit below the dialog header');
   assert.ok(toolsIndex < composerIndex, 'Tool selection should stay above the composer');
   assert.match(html, /class="drawing-tools"/);
-  assert.match(html, /data-tool="arrow" aria-pressed="false">Arrow<\/button>/);
+  assert.doesNotMatch(html, /data-tool="arrow"/);
   assert.match(html, /data-tool="region" aria-pressed="false">Rectangle<\/button>/);
   assert.match(html, /data-tool="element" aria-pressed="true">Element<\/button>/);
   assert.doesNotMatch(html, /data-role="drawing-hint"/);

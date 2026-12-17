@@ -40,9 +40,9 @@ test('createStroke preserves document coordinates beyond the visible viewport', 
   ]);
 });
 
-test('createAnnotation normalizes arrow references with page coordinates and text', () => {
+test('createAnnotation clamps regions to page coordinates and trims text', () => {
   const annotation = createAnnotation({
-    type: 'arrow',
+    type: 'region',
     number: '3',
     text: '  resize this button  ',
     start: { x: -5, y: 10.4 },
@@ -51,12 +51,9 @@ test('createAnnotation normalizes arrow references with page coordinates and tex
 
   assert.deepEqual(annotation, {
     number: 3,
-    type: 'arrow',
+    type: 'region',
     text: 'resize this button',
-    geometry: {
-      start: { x: 0, y: 10 },
-      end: { x: 450, y: 250 },
-    },
+    geometry: { x: 0, y: 10, width: 450, height: 240 },
   });
 });
 
@@ -74,16 +71,28 @@ test('createAnnotation normalizes dragged regions and rejects non-visible shapes
     geometry: { x: 20, y: 30, width: 60, height: 60 },
   });
 
-  assert.equal(createAnnotation({ type: 'arrow', start: { x: 1, y: 1 }, end: { x: 2, y: 2 } }, { width: 200, height: 200 }), null);
+  assert.equal(createAnnotation({ type: 'arrow', number: 1, start: { x: 1, y: 1 }, end: { x: 90, y: 90 } }, { width: 200, height: 200 }), null);
   assert.equal(createAnnotation({ type: 'region', start: { x: 1, y: 1 }, end: { x: 3, y: 3 } }, { width: 200, height: 200 }), null);
   assert.equal(createAnnotation({ type: 'freeform', start: { x: 1, y: 1 }, end: { x: 30, y: 30 } }, { width: 200, height: 200 }), null);
 });
 
 test('summarizeAnnotations returns compact numbered references without screenshot geometry', () => {
   const summary = summarizeAnnotations([
-    { number: 1, type: 'arrow', text: 'resize this button', geometry: { start: { x: 5, y: 5 }, end: { x: 55, y: 55 } } },
+    {
+      number: 1,
+      type: 'element',
+      text: 'resize this button',
+      geometry: { x: 5, y: 5, width: 50, height: 50 },
+      element: { tag: 'BUTTON', id: 'save', className: 'primary', text: 'Save', selector: '#save' },
+    },
     { number: 2, type: 'region', text: 'too small', geometry: { x: 1, y: 1, width: 2, height: 2 } },
-    { number: 3, type: 'region', text: 'keep this card', geometry: { x: 10, y: 20, width: 90, height: 40 } },
+    {
+      number: 3,
+      type: 'region',
+      text: 'keep this card',
+      geometry: { x: 10, y: 20, width: 90, height: 40 },
+      elements: [{ tag: 'h2', text: 'Plan', selector: 'main > h2' }],
+    },
   ], { width: 300, height: 200, devicePixelRatio: 2 });
 
   assert.deepEqual(summary, {
@@ -92,8 +101,18 @@ test('summarizeAnnotations returns compact numbered references without screensho
     viewport: { width: 300, height: 200, device_pixel_ratio: 2 },
     annotation_count: 2,
     references: [
-      { number: 1, type: 'arrow', text: 'resize this button' },
-      { number: 3, type: 'region', text: 'keep this card' },
+      {
+        number: 1,
+        type: 'element',
+        text: 'resize this button',
+        element: { tag: 'button', id: 'save', className: 'primary', text: 'Save', selector: '#save' },
+      },
+      {
+        number: 3,
+        type: 'region',
+        text: 'keep this card',
+        elements: [{ tag: 'h2', id: '', className: '', text: 'Plan', selector: 'main > h2' }],
+      },
     ],
   });
 });

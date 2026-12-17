@@ -3,14 +3,14 @@
     return;
   }
 
-  const { createAnnotation, summarizeAnnotations } = window.__A2GENT_DRAWING_ANNOTATION__ || {};
+  const { createAnnotation, summarizeAnnotations, MAX_REGION_ELEMENTS } = window.__A2GENT_DRAWING_ANNOTATION__ || {};
   const ROOT_ID = 'a2gent-browser-adapter-drawing-root';
   // WHY: element-mode uses window capture listeners that would otherwise steal clicks
   // from the main task composer (higher z-index panel) while annotation tools stay active.
   const OVERLAY_ROOT_ID = 'a2gent-browser-adapter-root';
   const CHANGE_EVENT = 'A2GENT_DRAWING_CHANGED';
   const DEFAULT_TOOL = 'region';
-  const TOOLS = ['arrow', 'region', 'element'];
+  const TOOLS = ['region', 'element'];
 
   let host = null;
   let shadow = null;
@@ -86,6 +86,22 @@
 
   const sanitizeText = (value) => String(value || '').trim().slice(0, 500);
 
+  const escapeCss = (value) => (window.CSS?.escape ? window.CSS.escape(value) : String(value).replace(/[^\w-]/g, '\\$&'));
+
+  const selectorFor = (element) => {
+    const parts = [];
+    for (let node = element; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+      if (node.id) {
+        parts.unshift(`#${escapeCss(node.id)}`);
+        break;
+      }
+      const tag = node.localName;
+      const twins = Array.from(node.parentElement?.children || []).filter((child) => child.localName === tag);
+      parts.unshift(twins.length > 1 ? `${escapeCss(tag)}:nth-of-type(${twins.indexOf(node) + 1})` : escapeCss(tag));
+    }
+    return parts.join(' > ');
+  };
+
   const elementSummary = (element) => {
     if (!element || element.nodeType !== Node.ELEMENT_NODE) return null;
     return {
@@ -93,6 +109,7 @@
       id: element.id || '',
       className: typeof element.className === 'string' ? element.className : '',
       text: sanitizeText(element.innerText || element.textContent || ''),
+      selector: selectorFor(element),
     };
   };
 
@@ -134,6 +151,47 @@
     };
   };
 
+  // WHY: a rectangle alone says nothing without a screenshot, so it also names the page blocks it covers.
+  // WHAT: outermost elements whose box or content fits inside (a heading's box is often far wider than its text);
+  // a rectangle drawn inside one block falls back to that block.
+  const elementsInRegion = ({ x, y, width, height }) => {
+    const tolerance = 4;
+    const range = document.createRange();
+    const contentBox = (element) => {
+      range.selectNodeContents(element);
+      return boxFromElement(range);
+    };
+    const fits = (box) => Boolean(box)
+      && box.x >= x - tolerance
+      && box.y >= y - tolerance
+      && box.x + box.width <= x + width + tolerance
+      && box.y + box.height <= y + height + tolerance;
+    const covered = new Set();
+    const outermost = [];
+    for (const element of document.body?.querySelectorAll('*') || []) {
+      if (covered.has(element.parentElement)) {
+        covered.add(element);
+        continue;
+      }
+      if (element.id === OVERLAY_ROOT_ID || element === host) continue;
+      const box = boxFromElement(element);
+      const overlaps = box && box.x < x + width && box.x + box.width > x && box.y < y + height && box.y + box.height > y;
+      if (overlaps && (fits(box) || fits(contentBox(element)))) {
+        covered.add(element);
+        outermost.push(element);
+      }
+    }
+    if (outermost.length === 0) {
+      const center = pointToViewport({ x: x + width / 2, y: y + height / 2 });
+      const element = elementFromViewportPoint(center.x, center.y);
+      if (element) outermost.push(element);
+    }
+    return outermost.slice(0, MAX_REGION_ELEMENTS).map((element) => {
+      const summary = elementSummary(element);
+      return { ...summary, text: summary.text.slice(0, 160) };
+    });
+  };
+
   const isDrawingUiEvent = (event) => {
     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
     return path.some((node) => {
@@ -171,34 +229,9 @@
     }
   };
 
-  const markerAnchor = (annotation) => {
-    if (annotation.type === 'region' || annotation.type === 'element') {
-      return pointToViewport({ x: annotation.geometry.x, y: annotation.geometry.y });
-    }
-    return pointToViewport(annotation.geometry.end);
-  };
+  const markerAnchor = (annotation) => pointToViewport({ x: annotation.geometry.x, y: annotation.geometry.y });
 
   const markerText = (annotation) => `[${annotation.number}]`;
-
-  const svgLine = (annotation) => {
-    const start = pointToViewport(annotation.geometry.start);
-    const end = pointToViewport(annotation.geometry.end);
-    return `
-      <line
-        class="arrow-line"
-        x1="${start.x}"
-        y1="${start.y}"
-        x2="${end.x}"
-        y2="${end.y}"
-      ></line>
-      <circle
-        class="arrow-dot"
-        cx="${end.x}"
-        cy="${end.y}"
-        r="5"
-      ></circle>
-    `;
-  };
 
   const svgRegion = (annotation) => {
     const topLeft = pointToViewport({ x: annotation.geometry.x, y: annotation.geometry.y });
@@ -232,7 +265,6 @@
   };
 
   const svgAnnotation = (annotation) => {
-    if (annotation.type === 'arrow') return svgLine(annotation);
     if (annotation.type === 'element') return svgElement(annotation);
     return svgRegion(annotation);
   };
@@ -247,9 +279,9 @@
     return svgAnnotation(draft);
   };
 
-  const createDraftAnnotation = ({ type, number, text, start, end, geometry, element }) => {
+  const createDraftAnnotation = ({ type, number, text, start, end, geometry, element, elements }) => {
     if (typeof createAnnotation === 'function') {
-      return createAnnotation({ type, number, text, start, end, geometry, element }, viewport());
+      return createAnnotation({ type, number, text, start, end, geometry, element, elements }, viewport());
     }
     return null;
   };
@@ -386,11 +418,7 @@
     keepFloatingPanelInViewport(tooltip);
   };
 
-  const annotationTypeLabel = (type) => {
-    if (type === 'region') return 'Rectangle';
-    if (type === 'element') return 'Element';
-    return 'Arrow';
-  };
+  const annotationTypeLabel = (type) => (type === 'element' ? 'Element' : 'Rectangle');
 
   const updateAnnotationText = (number, text, { emit = true } = {}) => {
     const nextText = sanitizeText(text);
@@ -476,7 +504,7 @@
     if (typeof sharedApi?.setOverlayHostTopLayer === 'function') {
       sharedApi.setOverlayHostTopLayer(host, visible, {
         zIndex: sharedApi.DRAWING_TOP_LAYER_Z_INDEX || 2147483647,
-        pointerEvents: visible ? 'auto' : 'none',
+        pointerEvents: enabled ? 'auto' : 'none',
       });
       // Keep the chat panel above the drawing surface in the shared top-layer stack.
       const chatHost = document.getElementById('a2gent-browser-adapter-root');
@@ -493,7 +521,7 @@
       }
     } else {
       host.style.display = visible ? 'block' : 'none';
-      host.style.pointerEvents = visible ? 'auto' : 'none';
+      host.style.pointerEvents = enabled ? 'auto' : 'none';
     }
     if (visible) syncHostZoom();
     if (surface) surface.style.pointerEvents = enabled ? 'auto' : 'none';
@@ -521,6 +549,8 @@
     host.style.pointerEvents = 'none';
     document.documentElement.appendChild(host);
     window.__A2GENT_CONTENT_SCRIPT_SHARED__?.protectOverlayHost?.(host);
+    // Typing a note must not trigger the page's own keyboard shortcuts.
+    for (const type of ['keydown', 'keypress', 'keyup']) host.addEventListener(type, (event) => event.stopPropagation());
 
     shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
@@ -544,18 +574,6 @@
         .shape-layer, .marker-layer { position: absolute; inset: 0; pointer-events: none; }
         .shape-layer { z-index: 2; }
         .shape-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-        .arrow-line {
-          stroke: #ff3b30;
-          stroke-width: 5;
-          stroke-linecap: round;
-          filter: drop-shadow(0 2px 5px rgba(0,0,0,.72));
-        }
-        .arrow-dot {
-          fill: #ff3b30;
-          stroke: #fff;
-          stroke-width: 2;
-          filter: drop-shadow(0 2px 5px rgba(0,0,0,.72));
-        }
         .region-rect {
           fill: none;
           stroke: #ff3b30;
@@ -704,7 +722,8 @@
       if (!drag || event.pointerId !== drag.pointerId) return;
       event.preventDefault();
       event.stopPropagation();
-      const finished = createDraftAnnotation({ ...drag, number: nextNumber, text: '' });
+      const draft = createDraftAnnotation({ ...drag, number: nextNumber, text: '' });
+      const finished = draft && createDraftAnnotation({ ...draft, elements: elementsInRegion(draft.geometry) });
       drag = null;
       try {
         surface.releasePointerCapture(event.pointerId);
@@ -783,8 +802,22 @@
     emitChange();
   };
 
+  const remove = (numbers) => {
+    annotations = annotations.filter((annotation) => !numbers.includes(annotation.number));
+    closeTooltip();
+    closeEditor();
+    redraw();
+    applyVisibility();
+    emitChange();
+  };
+
   window.__A2GENT_DRAWING_OVERLAY__ = {
     changeEvent: CHANGE_EVENT,
+    rootId: ROOT_ID,
+    remove,
+    startNumberingFrom(number) {
+      nextNumber = Math.max(nextNumber, number);
+    },
     setEnabled,
     toggle() {
       setEnabled(!enabled);
@@ -805,7 +838,12 @@
     },
     getSummary() {
       if (typeof summarizeAnnotations !== 'function' || annotations.length === 0) return null;
-      return summarizeAnnotations(annotations, viewport());
+      // WHY: marks must survive the page getting shorter (another screen of a design), so stored geometry is not clamped again.
+      return summarizeAnnotations(annotations, {
+        ...viewport(),
+        pageWidth: Number.MAX_SAFE_INTEGER,
+        pageHeight: Number.MAX_SAFE_INTEGER,
+      });
     },
   };
 })();

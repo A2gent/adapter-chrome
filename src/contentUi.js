@@ -7,7 +7,6 @@
     .replace(/'/g, '&#039;');
 
   const DRAWING_TOOLS = [
-    { id: 'arrow', label: 'Arrow' },
     { id: 'region', label: 'Rectangle' },
     { id: 'element', label: 'Element' },
   ];
@@ -40,7 +39,7 @@
 
   const renderDrawingTools = (state) => {
     // WHY: the previous floating toolbar sat at the top of the page and could not move with the dialog.
-    // WHAT: keep Arrow/Rectangle/Element inside the adapter panel so dragging the dialog moves the tools.
+    // WHAT: keep Rectangle/Element inside the adapter panel so dragging the dialog moves the tools.
     if (!state.drawingEnabled) return '';
     const toolId = activeDrawingTool(state);
     return `
