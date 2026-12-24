@@ -84,7 +84,9 @@
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 
-  const sanitizeText = (value) => String(value || '').trim().slice(0, 500);
+  // WHY: the note is the user's own request, so it must never be cut; only text scraped from the page is bounded.
+  const noteText = (value) => String(value || '').trim();
+  const elementText = (value) => noteText(value).slice(0, 500);
 
   const escapeCss = (value) => (window.CSS?.escape ? window.CSS.escape(value) : String(value).replace(/[^\w-]/g, '\\$&'));
 
@@ -108,7 +110,7 @@
       tag: String(element.tagName || '').toLowerCase(),
       id: element.id || '',
       className: typeof element.className === 'string' ? element.className : '',
-      text: sanitizeText(element.innerText || element.textContent || ''),
+      text: elementText(element.innerText || element.textContent || ''),
       selector: selectorFor(element),
     };
   };
@@ -421,7 +423,7 @@
   const annotationTypeLabel = (type) => (type === 'element' ? 'Element' : 'Rectangle');
 
   const updateAnnotationText = (number, text, { emit = true } = {}) => {
-    const nextText = sanitizeText(text);
+    const nextText = noteText(text);
     annotations = annotations.map((annotation) => (
       annotation.number === number ? { ...annotation, text: nextText } : annotation
     ));
@@ -615,6 +617,8 @@
           position: fixed;
           z-index: 5;
           max-width: 280px;
+          max-height: 40vh;
+          overflow: hidden;
           padding: 7px 9px;
           border-radius: 8px;
           background: rgba(17, 24, 39, .96);

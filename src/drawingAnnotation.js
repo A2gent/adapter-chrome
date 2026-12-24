@@ -50,7 +50,9 @@
     return type === 'region' || type === 'element' ? type : '';
   };
 
-  const annotationText = (value) => String(value || '').trim().slice(0, 500);
+  // WHY: the note is the user's own request, so it must never be cut; only text scraped from the page is bounded.
+  const noteText = (value) => String(value || '').trim();
+  const elementText = (value) => noteText(value).slice(0, 500);
 
   const MAX_REGION_ELEMENTS = 8;
 
@@ -61,7 +63,7 @@
       tag: String(raw.tag || '').toLowerCase().slice(0, 80),
       id: String(raw.id || '').slice(0, 120),
       className: String(raw.className || '').slice(0, 240),
-      text: annotationText(raw.text),
+      text: elementText(raw.text),
       ...(selector ? { selector } : {}),
     };
   };
@@ -74,7 +76,7 @@
 
     const bounds = coordinateBounds(viewport);
     const rawGeometry = rawAnnotation.geometry || {};
-    const text = annotationText(rawAnnotation.text);
+    const text = noteText(rawAnnotation.text);
 
     const hasBoxGeometry = ['x', 'y', 'width', 'height'].every((key) => Object.prototype.hasOwnProperty.call(rawGeometry, key));
     const first = hasBoxGeometry

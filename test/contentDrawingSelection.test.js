@@ -75,3 +75,20 @@ test('several elements can be marked, removed by number and numbering continues'
   assert.equal(overlay.hasAnnotations(), true);
   assert.equal(host.style.pointerEvents, 'none');
 });
+
+test('a long note is committed in full while page text stays bounded', () => {
+  const { window, overlay, host, pointer, references } = boot();
+  window.document.querySelector('button').textContent = 'x'.repeat(2000);
+  const note = `${'long note '.repeat(300)}\nsecond line END`;
+  const committed = [];
+  window.addEventListener(overlay.changeEvent, (event) => {
+    if (event.detail?.committedReference) committed.push(event.detail.committedReference.text);
+  });
+  overlay.setTool('element');
+  pointer('pointerdown', 30, 210);
+  host.shadowRoot.querySelector('[data-role="annotation-text"]').value = note;
+  host.shadowRoot.querySelector('[data-role="annotation-done"]').click();
+  assert.deepEqual(committed, [note]);
+  assert.equal(references()[0].text, note);
+  assert.equal(references()[0].element.text.length, 500);
+});
